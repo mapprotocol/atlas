@@ -137,15 +137,33 @@ func (f *Filter) Logs(ctx context.Context) ([]*types.Log, error) {
 	}
 	head := header.Number.Uint64()
 
-	if f.begin == -1 {
-		f.begin = int64(head)
+	// Two explicit block numbers in the wrong order are a client error.
+	if f.begin >= 0 && f.end >= 0 && f.begin > f.end {
+		return nil, invalidParamsErr("invalid block range")
 	}
-	end := uint64(f.end)
-	if f.end == -1 {
+	// Resolve the "latest" and "pending" tags to the chain head before checking
+	// the range. Logs are only served for mined blocks, so "pending" means the
+	// head. Left unresolved, a negative begin wraps to a huge uint64, skips the
+	// range check and makes the filter walk the whole chain from block 0.
+	resolve := func(number int64) int64 {
+		if number == rpc.LatestBlockNumber.Int64() || number == rpc.PendingBlockNumber.Int64() {
+			return int64(head)
+		}
+		return number
+	}
+	f.begin, f.end = resolve(f.begin), resolve(f.end)
+	if f.begin < 0 || f.end < 0 {
+		return nil, invalidParamsErr("invalid block range")
+	}
+	begin, end := uint64(f.begin), uint64(f.end)
+	if end > head {
 		end = head
 	}
-	begin := uint64(f.begin)
-	if f.rangeLimit != 0 && end >= begin && end-begin > f.rangeLimit {
+	// No mined block in the range yet, e.g. a client polling from head+1.
+	if begin > end {
+		return nil, nil
+	}
+	if f.rangeLimit != 0 && end-begin > f.rangeLimit {
 		return nil, invalidParamsErr("exceed maximum block range %d", f.rangeLimit)
 	}
 	// Gather all indexed logs, and finish with non indexed ones
