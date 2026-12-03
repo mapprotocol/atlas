@@ -80,7 +80,7 @@ var Defaults = Config{
 	GPO:           FullNodeGPO,
 	RPCTxFeeCap:   50, // 10 ether
 	Istanbul:      *istanbul.DefaultConfig,
-	RangeLimit:    0,
+	RangeLimit:    5000,
 }
 
 //func init() {
@@ -199,7 +199,8 @@ type Config struct {
 	RPCTxFeeCap float64
 
 	// RangeLimit restricts the maximum range (end - start) for log range queries.
-	RangeLimit uint64 `toml:",omitempty"`
+	// 0 means unlimited. It is always written out so that a 0 survives dumpconfig.
+	RangeLimit uint64
 
 	// Checkpoint is a hardcoded checkpoint which can be nil.
 	Checkpoint *ethparams.TrustedCheckpoint `toml:",omitempty"`
